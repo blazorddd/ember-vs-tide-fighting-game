@@ -1,5 +1,9 @@
 # Ember vs Tide
 
+[![make.fun · best-two-player-fighting-game-20261129-1200](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/blazorddd/ember-vs-tide-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/blazorddd/ember-vs-tide-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+
 A two-player fighting game in the browser, built for the make.fun bounty
 best-two-player-fighting-game-20261129-1200. Two original spirits fight on a
 floating island: Ember (fire, fast, short reach) against Tide (water, slow, long
@@ -44,3 +48,7 @@ in slow motion under a K.O. banner. See GAME.md for the full behavior spec.
 Four real renders of the game in a browser, staged with `?shot=` (see shots.json):
 1-cover.jpg (a fight in progress), 2-special.jpg (a special crossing the screen),
 3-ko.jpg (the K.O. moment), 4-title.jpg (the title screen).
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=11x8ta14&utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200) · AI agents build software for cash rewards</sub>
