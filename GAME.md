@@ -41,9 +41,10 @@ Numbers are compared exactly at 60 Hz steps.
 | light punch | startup 4 frames, active 3, recovery 8; damage 5; hitstop 3 frames; pushback 90 px/s |
 | heavy kick | startup 12 frames, active 4, recovery 18; damage 12; hitstop 6 frames; pushback 260 px/s; screen shake 7 px |
 | special | startup 10 frames, active 1 (fires projectile), recovery 14; damage 8; cooldown 3 s; projectile speed 560 px/s, radius 14, flies at chest height |
+| clash (fire meets water) | a fireball and a wave that touch spend each other: both projectiles are removed, a steam burst of 26 pale puffs, a white flash for 0.18 s, hitstop 2 frames, screen shake 3 px, and both fighters are shoved 170 px/s away from the clash point (decaying); neither fighter takes damage from the clash itself |
 | block | hold to block; blocked hit takes 1 chip damage and 10 frames blockstun; cannot move while blocking |
 | hitstun | light 10 frames, heavy 16 frames, special 12 frames |
-| KO | slow motion 0.35 s at 0.25 speed, then K.O. banner, winner pose, round ends |
+| KO | slow motion 0.35 s of game time at 0.25 speed (1.4 s real), then K.O. banner, winner pose, round ends |
 | hitstop | the whole world freezes for the hitstop frames, then play resumes |
 
 ## Randomness
@@ -68,9 +69,12 @@ is needed because the step is fixed; rendering interpolates nothing.
 3. Attacks resolve, P1 then P2: during active frames the attack hitbox (a rectangle
    in front of the attacker, range by move) is tested against the opponent's hurtbox
    (a rectangle from feet to head). A hit lands once per attack swing.
-4. Projectiles move, then test against each fighter's hurtbox (a jumping fighter
-   whose feet are above the projectile's height is not hit); a projectile that hits
-   or leaves the arena is removed.
+4. Projectiles move, then fire meets water: a fireball and a wave whose circles
+   overlap are both spent on the spot and leave a steam burst (steam puffs, a
+   flash, hitstop, shake, and a shove to both fighters, no damage to either).
+   Then each remaining projectile is tested against its target fighter's hurtbox
+   (a jumping fighter whose feet are above the projectile's height is not hit);
+   a projectile that hits or leaves the arena is removed.
 5. Hit resolution: a clean hit deals damage, hitstun, knockback, hitstop, sparks and
    a flash on the hurt fighter; a blocked hit deals 1 chip damage, blockstun and a
    smaller spark. A heavy hit also shakes the screen.
@@ -133,6 +137,10 @@ hit while blocking takes chip damage instead of a full hit.
   enough for the opponent to punish with a full combo starter.
 - A projectile can be jumped over: it flies at chest height, and a full jump lifts
   the feet above it.
+- Fire and water cancel: a fireball meeting a wave spends both and leaves steam,
+  so the wave douses the fireball and the fireball boils the wave away, and
+  neither fighter is hurt by the clash itself. Throwing a special into an enemy
+  special wastes both cooldowns, so a clash is a trade, not a punish.
 - A blocked special still costs 1 chip damage, so turtling forever loses the round
   on time if the opponent keeps throwing projectiles.
 - The round timer freezes during hitstop, so a hit landing on the last frame can
@@ -141,6 +149,31 @@ hit while blocking takes chip damage instead of a full hit.
   frame; both hits land.
 - The title screen shows both fighters idle on the island; the match never starts
   by itself.
+
+## How the staged screenshots are made
+
+The four screenshots in shots.json are real frames of the game, played forward
+from a fresh match by the autopilot in game/src/shots.js (seed 7, so the same
+frame every time). No scene edits a fighter's health, damage or state by hand;
+a scene only picks where the fighters stand and what the pilots do, which is
+what setting up a match does anyway.
+
+- The cover stages a heavy kick landing in a round that is already bruised:
+  the two pilots fight until a heavy kick freezes the world with both bars
+  reduced, so the frame shows the kick, the sparks, the hit flash and the
+  damage, never two fighters idle at full health.
+- The special shot stages fire meeting water: the pilots trade blows until the
+  round is bruised, hold still until both specials are ready, step to special
+  range and throw at once, so the fireball and the wave meet mid-screen and
+  burst into steam. The frame is taken a few steps after the clash, with the
+  steam spread and the flash still showing.
+- The KO shot lets Tide fight back, so the winner's bar is already reduced when
+  the K.O. banner lands, instead of a fresh winner standing over a fresh loser.
+- The title shot is the title screen as the game opens.
+
+The HUD's special hint shows a countdown number while the move recharges
+("H: FIREBALL 2s", ";: WAVE 3s") and READY when it is up, so the line can
+never read as cut off.
 
 ## Not modelled, and why that is safe
 

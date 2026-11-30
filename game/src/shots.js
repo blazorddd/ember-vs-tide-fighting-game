@@ -99,34 +99,84 @@ export function stageShot(name, game) {
   game.startMatch();
   if (name === 'play') {
     game.input = new PilotInput(game, pilotFor(game, 'p1', 'brawler'), pilotFor(game, 'p2', 'brawler'));
-    // Play until a hit freezes the world: the frame shows the impact and its sparks.
-    for (let i = 0; i < 600; i += 1) {
+    // Fight until a heavy kick lands while the round is already bruised: the frame
+    // freezes mid-kick with sparks, a flash and both bars reduced, never idle.
+    let broke = false;
+    for (let i = 0; i < 1500; i += 1) {
       game.step(STEP);
-      if (game.hitstop > 0 && game.particles.length > 0) break;
+      if (game.screen !== 'fight' || game.koPhase) break;
+      const low = Math.min(game.p1.hp, game.p2.hp);
+      if (game.hitstop > 0 && game.particles.length > 0 && game.lastHitMove === 'heavy' && low <= 76) {
+        broke = true;
+        break;
+      }
+    }
+    if (!broke && game.screen === 'fight' && !game.koPhase) {
+      // Fallback: any hit that froze the world once the round is bruised.
+      for (let i = 0; i < 600; i += 1) {
+        game.step(STEP);
+        if (game.screen !== 'fight' || game.koPhase) break;
+        const low = Math.min(game.p1.hp, game.p2.hp);
+        if (game.hitstop > 0 && game.particles.length > 0 && low <= 88) break;
+      }
     }
     return;
   }
 
   if (name === 'special') {
-    // Tide starts far away so the fireball has a long flight across the screen.
-    game.p2.x = 1080;
-    game.input = new PilotInput(game, pilotFor(game, 'p1', 'thrower'), idlePilot);
-    // Walk in, fire, and stop while the projectile is crossing mid-screen.
-    for (let i = 0; i < 300; i += 1) {
+    // Phase 1: let the two brawlers trade blows until the round is bruised.
+    game.input = new PilotInput(game, pilotFor(game, 'p1', 'brawler'), pilotFor(game, 'p2', 'brawler'));
+    for (let i = 0; i < 420; i += 1) {
       game.step(STEP);
-      const p = game.projectiles[0];
-      if (p && p.x > 930 && p.x < 1010) break;
+      if (game.koPhase || game.screen !== 'fight') break;
+      if (Math.min(game.p1.hp, game.p2.hp) <= 82) break;
+    }
+    if (!game.koPhase && game.screen === 'fight') {
+      // Phase 2: hold still until both specials are ready again.
+      game.input = new PilotInput(game, idlePilot, idlePilot);
+      for (let i = 0; i < 240; i += 1) {
+        game.step(STEP);
+        if (game.p1.specialCooldown <= 0 && game.p2.specialCooldown <= 0) break;
+      }
+      // Phase 3: face to face at special range, both throw at once, so the
+      // fireball and the wave meet mid-screen and burst into steam.
+      game.p1.x = 560;
+      game.p2.x = 720;
+      game.p1.facing = 1;
+      game.p2.facing = -1;
+      game.p1.vx = 0;
+      game.p2.vx = 0;
+      game.input = new PilotInput(game, pilotFor(game, 'p1', 'thrower'), pilotFor(game, 'p2', 'thrower'));
+      const before = game.clashCount;
+      for (let i = 0; i < 600; i += 1) {
+        game.step(STEP);
+        if (game.clashCount > before) {
+          runFrames(game, 8); // let the steam spread and the flash still show
+          break;
+        }
+        if (game.koPhase || game.screen !== 'fight') break;
+      }
     }
     return;
   }
 
   if (name === 'ko') {
     // Tide starts near the middle so the KO happens on screen, not at the wall.
+    // Tide fights back this time, so the winner's bar is already reduced too.
     game.p2.x = 660;
-    game.input = new PilotInput(game, pilotFor(game, 'p1', 'heavyOnly'), idlePilot);
-    for (let i = 0; i < 1200; i += 1) {
+    game.input = new PilotInput(game, pilotFor(game, 'p1', 'heavyOnly'), pilotFor(game, 'p2', 'brawler'));
+    let ko = false;
+    for (let i = 0; i < 1800; i += 1) {
       game.step(STEP);
-      if (game.koPhase === 'banner') break;
+      if (game.koPhase === 'banner') { ko = true; break; }
+    }
+    if (!ko) {
+      // Fall back to an idle Tide so the heavy kicks finish the round.
+      game.input = new PilotInput(game, pilotFor(game, 'p1', 'heavyOnly'), idlePilot);
+      for (let i = 0; i < 1200; i += 1) {
+        game.step(STEP);
+        if (game.koPhase === 'banner') { ko = true; break; }
+      }
     }
     // Hold the K.O. banner near its biggest, a few frames into the banner.
     runFrames(game, 10);

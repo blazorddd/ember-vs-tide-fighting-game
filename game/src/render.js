@@ -192,7 +192,8 @@ export function drawFighter(ctx, f, time) {
   ctx.lineTo(-22, -92 + crouch);
   ctx.stroke();
 
-  // Front arm: punch extends it, block guards with it, win raises it.
+  // Front arm: punch extends it, the special casts with it, block guards with it,
+  // win raises it.
   ctx.strokeStyle = body;
   ctx.lineWidth = 12;
   const armY = -122 + crouch;
@@ -204,6 +205,24 @@ export function drawFighter(ctx, f, time) {
     ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(62, armY + 6, 9, 0, TAU);
+    ctx.fill();
+  } else if (attacking && f.move === 'special') {
+    // Casting: the arm reaches forward with the element glowing at the hand.
+    ctx.beginPath();
+    ctx.moveTo(10, armY);
+    ctx.lineTo(52, armY + 2);
+    ctx.stroke();
+    const glow = ctx.createRadialGradient(56, armY + 2, 2, 56, armY + 2, 20);
+    glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(0.4, accent);
+    glow.addColorStop(1, accent + '00');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(56, armY + 2, 20, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(56, armY + 2, 8, 0, TAU);
     ctx.fill();
   } else if (f.state === STATE_WIN) {
     ctx.beginPath();
@@ -340,14 +359,24 @@ export function drawProjectile(ctx, p) {
 
 export function drawParticles(ctx, particles) {
   for (const p of particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    const alpha = Math.max(0, p.life / p.maxLife);
+    if (p.kind === 'steam') {
+      // Steam: big soft pale puffs that grow fainter as they rise.
+      ctx.globalAlpha = alpha * 0.75;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size ?? 10, 0, TAU);
+      ctx.fill();
+      continue;
+    }
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
     ctx.strokeStyle = p.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+    ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -415,14 +444,21 @@ export function drawHUD(ctx, game) {
   ctx.fillText('ROUND ' + game.round, 44, y + 72);
   ctx.textAlign = 'right';
   ctx.fillText('FIRST TO ' + ROUND.winsToTakeMatch, 1236, y + 72);
-  // Special ready hints.
+  // Special hints: READY when the move is up, otherwise the seconds left.
+  // The cooldown is a number, never "...", so the line can never read as cut off.
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = game.p1.specialCooldown <= 0 ? '#ffb347' : 'rgba(255,255,255,0.4)';
-  ctx.fillText('H: FIREBALL ' + (game.p1.specialCooldown <= 0 ? 'READY' : '...'), 44, y + 94);
+  ctx.fillText(
+    'H: FIREBALL ' + (game.p1.specialCooldown <= 0 ? 'READY' : Math.ceil(game.p1.specialCooldown) + 's'),
+    44, y + 94,
+  );
   ctx.textAlign = 'right';
   ctx.fillStyle = game.p2.specialCooldown <= 0 ? '#7fe3f5' : 'rgba(255,255,255,0.4)';
-  ctx.fillText(';: WAVE ' + (game.p2.specialCooldown <= 0 ? 'READY' : '...'), 1236, y + 94);
+  ctx.fillText(
+    ';: WAVE ' + (game.p2.specialCooldown <= 0 ? 'READY' : Math.ceil(game.p2.specialCooldown) + 's'),
+    1236, y + 94,
+  );
 }
 
 function bigText(ctx, text, x, y, size, color, stroke = '#000') {

@@ -68,3 +68,14 @@ export const PHYSICS = {
   chipDamage: 1,
   blockstunFrames: 10,
 };
+
+// Fire meeting water: both projectiles are spent and leave steam. Neither fighter
+// takes damage from the clash itself; the steam, the flash and the shove are the
+// whole effect, and the two specials are gone so both must wait out their cooldown.
+export const CLASH = {
+  steamParticles: 32,
+  flashSeconds: 0.25, // how long the white burst at the clash point lasts
+  pushback: 220, // px/s, decaying, shoves both fighters away from the clash
+  hitstop: 2, // frames the world freezes while the steam bursts
+  shake: 3, // px screen shake
+};

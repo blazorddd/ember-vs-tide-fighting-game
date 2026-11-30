@@ -2,7 +2,7 @@
 // order of operations from GAME.md: P1 input, P2 input, physics, attacks, projectiles,
 // hit resolution, timer, KO. Hitstop freezes the world, slow motion stretches the KO.
 
-import { ARENA, MOVES, PHYSICS, ROUND, STEP } from './config.js';
+import { ARENA, CLASH, MOVES, PHYSICS, ROUND, STEP } from './config.js';
 import { Fighter, STATE_ATTACK, STATE_BLOCK, STATE_IDLE, STATE_KO, STATE_WIN } from './fighter.js';
 import { Input, KEYS_P1, KEYS_P2 } from './input.js';
 import { SoundBank } from './audio.js';
@@ -52,6 +52,11 @@ export class Game {
     this.matchWinner = null;
     this.shake = 0;
     this.time = 0;
+    this.clashCount = 0; // how many fire-meets-water clashes this round
+    this.clashFlash = 0; // seconds of white burst left at the last clash point
+    this.flashX = 0;
+    this.flashY = 0;
+    this.lastHitMove = null; // the move that landed the most recent hit
     this._acc = 0;
     this._last = 0;
     this._raf = 0;
@@ -92,6 +97,9 @@ export class Game {
     this.hitstop = 0;
     this.koPhase = null;
     this.roundWinner = null;
+    this.clashCount = 0;
+    this.clashFlash = 0;
+    this.lastHitMove = null;
     this.screen = SCREEN_FIGHT;
     this.sounds.roundStart();
   }
@@ -176,6 +184,7 @@ export class Game {
       return;
     }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.clashFlash > 0) this.clashFlash = Math.max(0, this.clashFlash - dt);
 
     // Ghost health bars trail the real ones.
     this.p1Ghost = Math.max(this.p1.hp, this.p1Ghost - 26 * dt);
@@ -191,7 +200,11 @@ export class Game {
     // KO sequence: slow motion, then the K.O. banner, then the round ends.
     if (this.koPhase) {
       this.koTime += dt;
-      if (this.koPhase === 'slow' && this.koTime >= ROUND.koSlowSeconds / ROUND.koSlowScale) {
+      // koTime counts game seconds, and the loop already runs the game at
+      // koSlowScale during the slow phase, so the phase lasts koSlowSeconds
+      // of game time (1.4 s real at 0.25 speed). Dividing by the scale here
+      // would stretch it four times too long.
+      if (this.koPhase === 'slow' && this.koTime >= ROUND.koSlowSeconds) {
         this.koPhase = 'banner';
         this.koTime = 0;
         this.banner = 'ko';
@@ -273,6 +286,7 @@ export class Game {
   }
 
   landHit(attacker, defender, spec) {
+    this.lastHitMove = attacker.move;
     const blocked = defender.isBlocking(attacker);
     const result = defender.takeHit(spec, attacker.facing, blocked);
     defender.setStun(spec.stun);
@@ -295,9 +309,10 @@ export class Game {
   }
 
   updateProjectiles(dt) {
+    for (const p of this.projectiles) p.x += p.vx * dt;
+    this.resolveClashes();
     for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
       const p = this.projectiles[i];
-      p.x += p.vx * dt;
       const target = p.owner === 'ember' ? this.p2 : this.p1;
       const hit = overlaps(
         { left: p.x - p.radius, right: p.x + p.radius, top: p.y - p.radius, bottom: p.y + p.radius },
@@ -309,6 +324,58 @@ export class Game {
         continue;
       }
       if (p.x < -40 || p.x > ARENA.width + 40) this.projectiles.splice(i, 1);
+    }
+  }
+
+  /** Fire meeting water: both projectiles are spent and leave a steam burst. */
+  resolveClashes() {
+    for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
+      for (let j = i - 1; j >= 0; j -= 1) {
+        const a = this.projectiles[i];
+        const b = this.projectiles[j];
+        if (a.owner === b.owner) continue;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const reach = a.radius + b.radius;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        this.projectiles.splice(i, 1);
+        this.projectiles.splice(j, 1);
+        this.clashCount += 1;
+        this.clashFlash = CLASH.flashSeconds;
+        this.flashX = cx;
+        this.flashY = cy;
+        this.spawnSteam(cx, cy);
+        this.sounds.clash();
+        this.hitstop = Math.max(this.hitstop, CLASH.hitstop);
+        this.shake = Math.max(this.shake, CLASH.shake);
+        // The burst shoves both fighters away from where the elements met.
+        this.p1.shove(this.p1.x < cx ? -1 : 1, CLASH.pushback);
+        this.p2.shove(this.p2.x < cx ? -1 : 1, CLASH.pushback);
+        return; // one clash per step is enough; the next step catches any other pair
+      }
+    }
+  }
+
+  /** A steam burst: big slow pale puffs that rise instead of falling. */
+  spawnSteam(x, y) {
+    for (let i = 0; i < CLASH.steamParticles; i += 1) {
+      const angle = this.rng() * Math.PI * 2;
+      const speed = 40 + this.rng() * 160;
+      this.particles.push({
+        // Wide at birth: the burst is frozen for the clash hitstop, so the puffs
+        // start spread out instead of piling up on one point.
+        x: x + (this.rng() - 0.5) * 90,
+        y: y + (this.rng() - 0.5) * 56,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 90,
+        life: 0.55 + this.rng() * 0.35,
+        maxLife: 0.9,
+        color: '#eef4f6',
+        kind: 'steam',
+        size: 10 + this.rng() * 12,
+      });
     }
   }
 
@@ -365,12 +432,17 @@ export class Game {
       const angle = this.rng() * Math.PI * 2;
       const speed = 120 + this.rng() * 420;
       this.particles.push({
-        x, y,
+        // A small jitter at spawn so the burst reads as a spray, not one point:
+        // the world freezes on a hit, so the sparks never get a frame to spread.
+        x: x + (this.rng() - 0.5) * 20,
+        y: y + (this.rng() - 0.5) * 20,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 120,
         life: 0.35 + this.rng() * 0.25,
         maxLife: 0.6,
         color,
+        kind: 'spark',
+        size: 5,
       });
     }
   }
@@ -378,7 +450,12 @@ export class Game {
   updateParticles(dt) {
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
-      p.vy += 900 * dt;
+      if (p.kind === 'steam') {
+        p.vy -= 260 * dt; // steam rises
+        p.vx *= 0.98;
+      } else {
+        p.vy += 900 * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
@@ -400,6 +477,15 @@ export class Game {
       drawFighter(ctx, this.p1, this.time);
       drawFighter(ctx, this.p2, this.time);
       drawParticles(ctx, this.particles);
+      // The white burst where fire met water, fading as the steam spreads.
+      if (this.clashFlash > 0) {
+        const a = Math.min(1, this.clashFlash / CLASH.flashSeconds) * 0.55;
+        const flash = ctx.createRadialGradient(this.flashX, this.flashY, 4, this.flashX, this.flashY, 130);
+        flash.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+        flash.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = flash;
+        ctx.fillRect(this.flashX - 130, this.flashY - 130, 260, 260);
+      }
       drawHUD(ctx, this);
       drawBanner(ctx, this);
     }

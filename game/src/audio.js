@@ -95,6 +95,12 @@ export class SoundBank {
     this._tone({ type: 'sine', from: 240, to: 90, seconds: 0.12, gain: 0.4 });
   }
 
+  /** Fire meeting water: a steam hiss, a long high noise burst with no tone. */
+  clash() {
+    this._burst({ seconds: 0.35, gain: 0.45, filterFreq: 4200 });
+    this._burst({ seconds: 0.2, gain: 0.25, filterFreq: 900, when: 0.05 });
+  }
+
   jump() {
     this._tone({ type: 'sine', from: 280, to: 520, seconds: 0.1, gain: 0.12 });
   }

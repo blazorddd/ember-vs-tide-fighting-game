@@ -36,6 +36,7 @@ export class Fighter {
     this.wins = 0;
     this.flash = 0; // frames of white hit flash left
     this.walkCycle = 0;
+    this.pushVx = 0; // decaying sideways shove (the elemental clash pushes both fighters)
   }
 
   reset(x) {
@@ -53,6 +54,7 @@ export class Fighter {
     this.onGround = true;
     this.specialCooldown = 0;
     this.flash = 0;
+    this.pushVx = 0;
   }
 
   get width() { return this.def.width; }
@@ -211,6 +213,11 @@ export class Fighter {
       this.vy += PHYSICS.gravity * dt;
     }
     this.x += this.vx * dt;
+    if (this.pushVx !== 0) {
+      this.x += this.pushVx * dt;
+      this.pushVx *= 0.86;
+      if (Math.abs(this.pushVx) < 5) this.pushVx = 0;
+    }
     this.y += this.vy * dt;
     if (this.state === STATE_HITSTUN || this.state === STATE_BLOCKSTUN || this.state === STATE_KO) {
       this.vx *= 0.86; // friction while sliding back from a hit, or after a KO
@@ -225,6 +232,14 @@ export class Fighter {
       }
     }
     this.x = clamp(this.x, ARENA.minX + this.width / 2, ARENA.maxX - this.width / 2);
+  }
+
+  /** Shove the fighter sideways (the elemental clash pushes both fighters apart). */
+  shove(direction, speed) {
+    // A downed or celebrating fighter is not shoved: the clash cannot happen
+    // while a round is ending, and this guard keeps it that way if it ever could.
+    if (this.state === STATE_KO || this.state === STATE_WIN) return;
+    this.pushVx = direction * speed;
   }
 
   /** Remember how long the current stun lasts (set by the game when a hit lands). */
